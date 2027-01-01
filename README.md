@@ -1,0 +1,2 @@
+# rb-prelegal
+A platform for drafting common legal documents

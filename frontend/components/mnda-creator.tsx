@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import MndaForm from "@/components/mnda-form";
 import MndaPreview from "@/components/mnda-preview";
+import { Panel, buttonBase } from "@/components/ui";
+import { fetchCatalog, fetchTemplate, type CatalogEntry } from "@/lib/api";
 import {
   buildMndaMarkdown,
   emptyMndaValues,
@@ -12,44 +14,32 @@ import {
 } from "@/lib/mnda";
 import { saveBlob } from "@/lib/save-blob";
 
-type Props = {
-  standardTerms: string;
-};
+const MNDA_SLUG = "mutual-nda";
 
 type DownloadFormat = "md" | "pdf";
 
-function Panel({
-  title,
-  subtitle,
-  children,
-  className = "",
-}: {
-  title: string;
-  subtitle: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm ${className}`}>
-      <header className="border-b border-zinc-200 px-6 py-4">
-        <h2 className="text-base font-semibold text-zinc-900">{title}</h2>
-        <p className="text-sm text-zinc-500">{subtitle}</p>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">{children}</div>
-    </section>
-  );
-}
-
-const buttonBase =
-  "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2";
-
-export default function MndaCreator({ standardTerms }: Props) {
+export default function MndaCreator() {
   const [values, setValues] = useState<MndaFormValues>(emptyMndaValues);
   const [showErrors, setShowErrors] = useState(false);
+  const [standardTerms, setStandardTerms] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([fetchTemplate(MNDA_SLUG), fetchCatalog()])
+      .then(([template, entries]) => {
+        setStandardTerms(template.markdown);
+        setCatalog(entries);
+      })
+      .catch((error: Error) => setLoadError(error.message));
+  }, []);
 
   const errors = useMemo(() => validateMnda(values), [values]);
   const isValid = Object.keys(errors).length === 0;
-  const markdown = useMemo(() => buildMndaMarkdown(values, standardTerms), [values, standardTerms]);
+  const markdown = useMemo(
+    () => (standardTerms === null ? "" : buildMndaMarkdown(values, standardTerms)),
+    [values, standardTerms],
+  );
 
   const download = async (format: DownloadFormat) => {
     if (!isValid) {
@@ -69,47 +59,133 @@ export default function MndaCreator({ standardTerms }: Props) {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-zinc-100">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 bg-white px-6 py-4">
-        <div>
-          <h1 className="text-lg font-semibold text-zinc-900">Mutual NDA Creator</h1>
-          <p className="text-sm text-zinc-500">Create a professional NDA in minutes</p>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => download("md")}
-              className={`${buttonBase} border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50`}
-            >
-              <DownloadIcon /> Markdown
-            </button>
-            <button
-              type="button"
-              onClick={() => download("pdf")}
-              className={`${buttonBase} bg-blue-600 text-white hover:bg-blue-700`}
-            >
-              <DownloadIcon /> PDF
-            </button>
-          </div>
-          {showErrors && !isValid && (
-            <p className="text-xs text-red-600">Fix the highlighted fields to download.</p>
-          )}
-        </div>
-      </header>
+    <div className="flex h-dvh flex-col">
+      <AppBar
+        catalog={catalog}
+        status={
+          standardTerms === null ? null : (
+            <CompletionBadge isValid={isValid} count={Object.keys(errors).length} />
+          )
+        }
+        onDownload={download}
+        disabled={standardTerms === null}
+      />
 
-      <main className="grid min-h-0 flex-1 gap-6 p-6 lg:grid-cols-2">
-        <Panel title="Enter Agreement Details" subtitle="Fill in the form to generate your NDA">
-          <MndaForm
-            values={values}
-            errors={showErrors ? errors : {}}
-            onChange={setValues}
-          />
-        </Panel>
-        <Panel title="Document Preview" subtitle="Live preview updates as you type">
-          <MndaPreview markdown={markdown} />
-        </Panel>
-      </main>
+      {loadError ? (
+        <LoadError message={loadError} />
+      ) : standardTerms === null ? (
+        <Loading />
+      ) : (
+        <main className="grid min-h-0 flex-1 gap-5 p-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <Panel title="Agreement details" subtitle="Fill these in to build your NDA">
+            <MndaForm values={values} errors={showErrors ? errors : {}} onChange={setValues} />
+          </Panel>
+          <Panel title="Live preview" subtitle="Updates as you type">
+            <MndaPreview markdown={markdown} />
+          </Panel>
+        </main>
+      )}
+    </div>
+  );
+}
+
+function AppBar({
+  catalog,
+  status,
+  onDownload,
+  disabled,
+}: {
+  catalog: CatalogEntry[];
+  status: React.ReactNode;
+  onDownload: (format: DownloadFormat) => void;
+  disabled: boolean;
+}) {
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-4 bg-navy px-5 py-3 text-white">
+      <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-9 place-items-center rounded-lg bg-gold font-bold text-navy">
+            P
+          </span>
+          <span className="text-lg font-semibold tracking-tight">Prelegal</span>
+        </div>
+        <DocumentTypeBadge catalog={catalog} />
+      </div>
+
+      <div className="flex items-center gap-3">
+        {status}
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onDownload("md")}
+          className={`${buttonBase} border border-white/30 text-white hover:bg-white/10 focus-visible:ring-white`}
+        >
+          <DownloadIcon /> Markdown
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onDownload("pdf")}
+          className={`${buttonBase} bg-plum text-white hover:brightness-110 focus-visible:ring-white`}
+        >
+          <DownloadIcon /> PDF
+        </button>
+      </div>
+    </header>
+  );
+}
+
+/**
+ * The document type being drafted, from /api/catalog. There is no picker yet
+ * because the Mutual NDA is the only type with an editor; RBPL-6 adds the rest.
+ */
+function DocumentTypeBadge({ catalog }: { catalog: CatalogEntry[] }) {
+  const current = catalog.find((entry) => entry.slug === MNDA_SLUG);
+  if (!current) return null;
+  const upcoming = catalog.length - 1;
+  return (
+    <div className="flex items-baseline gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5">
+      <span className="text-sm font-medium">{current.name}</span>
+      {upcoming > 0 && (
+        <span className="text-xs text-white/60">+{upcoming} more coming soon</span>
+      )}
+    </div>
+  );
+}
+
+function CompletionBadge({ isValid, count }: { isValid: boolean; count: number }) {
+  if (isValid) {
+    return (
+      <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white">
+        Ready to download
+      </span>
+    );
+  }
+  return (
+    <span className="rounded-full bg-gold/20 px-3 py-1 text-xs font-medium text-gold">
+      {count} field{count === 1 ? "" : "s"} to complete
+    </span>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="grid flex-1 place-items-center text-sm text-muted">
+      Loading the Mutual NDA template…
+    </div>
+  );
+}
+
+function LoadError({ message }: { message: string }) {
+  return (
+    <div className="grid flex-1 place-items-center p-6">
+      <div className="max-w-md rounded-xl border border-red-200 bg-red-50 p-6 text-center">
+        <p className="font-semibold text-red-800">Could not reach the Prelegal API</p>
+        <p className="mt-1 text-sm text-red-700">{message}</p>
+        <p className="mt-3 text-xs text-red-600">
+          Start the backend with the start script for your platform, then reload.
+        </p>
+      </div>
     </div>
   );
 }

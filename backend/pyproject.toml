@@ -1,0 +1,21 @@
+[project]
+name = "prelegal-backend"
+version = "0.1.0"
+description = "Prelegal API: serves the document catalog, templates and saved drafts."
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi[standard]>=0.122",
+    "sqlalchemy>=2.0",
+    "pydantic-settings>=2.8",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "httpx>=0.28",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# `app` is imported from the backend folder, the same way uvicorn resolves it.
+pythonpath = ["."]

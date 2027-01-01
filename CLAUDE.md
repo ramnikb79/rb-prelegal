@@ -8,7 +8,7 @@ The available documents are covered in the catalog.json file in the project root
 
 @catalog.json
 
-The current implementation supports all 11 document types via AI chat with full user authentication and document persistence.
+`catalog.json` holds 12 entries (11 agreement types plus the Mutual NDA cover page).
 
 ## Development process
 
@@ -59,3 +59,60 @@ Backend available at http://localhost:8000
 - Purple Secondary: `#753991` (submit buttons)
 - Dark Navy: `#032147` (headings)
 - Gray Text: `#888888`
+
+Defined as Tailwind theme tokens in `frontend/app/globals.css`: `navy`, `brand`,
+`plum`, `gold`, `muted`. Use those tokens, not raw hex values.
+
+## Project progress status
+
+| Ticket | Scope | Status |
+|---|---|---|
+| RBPL-2 | Template dataset in `templates/` + `catalog.json` | Done |
+| RBPL-3 | Mutual NDA creator prototype (Next.js only) | Done |
+| RBPL-4 | V1 technical foundation: FastAPI backend, SQLite, static-export frontend, start/stop scripts | Done |
+| RBPL-5 | AI chat via OpenRouter, still Mutual NDA only | Not started |
+| RBPL-6 | Expand to all catalog document types | Not started |
+| RBPL-7 | Multiple users (sign up / sign in) and final polish | Not started |
+
+### What exists today (after RBPL-4)
+
+- **Backend** `backend/` — uv project. `app/config.py` settings, `app/db.py`
+  engine and seeding, `app/models.py` (`User`, `Document`), `app/schemas.py`,
+  `app/catalog.py` (catalog + template loading), `app/deps.py`, and
+  `app/routers/` (`health`, `catalog`, `documents`). 16 pytest tests.
+- **Frontend** `frontend/` — Next.js static export (`output: "export"`). The
+  MNDA editor fetches its template and the catalog from `/api` in the browser.
+  17 vitest tests.
+- **Serving** — FastAPI mounts `frontend/out` at `/` and the API at `/api`, so
+  everything is same-origin on port 8000. The mount is skipped if the frontend
+  has not been built, leaving the API usable on its own.
+- **Database** — SQLite at `data/prelegal.db`, created on startup.
+
+### Deliberately not built yet
+
+- **No authentication.** `app/deps.py:get_current_user` returns one seeded local
+  user. RBPL-7 replaces that single function and removes the seeding in `db.py`.
+- **No AI chat.** `openrouter_api_key` is read in `app/config.py`; RBPL-5 adds
+  the client and the chat UI.
+- **Only the Mutual NDA has an editor.** `AVAILABLE_SLUGS` in `app/catalog.py`
+  gates this. RBPL-6 adds the other types and will need a document-type shell in
+  the frontend, which today is welded to the MNDA.
+- **The documents API is not called by the UI.** `/api/documents` CRUD works and
+  is tested, ready for RBPL-5 onwards.
+
+### Known constraints
+
+- **No database migrations.** `init_db` only runs `create_all`, which never
+  alters existing tables. RBPL-7 adds columns to `users`, so it must either
+  introduce Alembic or delete `data/prelegal.db` (it is gitignored).
+- **`backend/uv.lock` pins `https://pypi.org/simple`.** It was generated during
+  an outage of the corporate Artifactory mirror. Regenerate it with `uv lock`
+  once that mirror is reachable, so installs go through it again.
+
+## Commands
+
+```bash
+cd backend  && uv run pytest                  # backend tests
+cd frontend && npm test && npm run lint       # frontend tests and lint
+cd frontend && npm run build                  # static export into frontend/out
+```

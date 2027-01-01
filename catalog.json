@@ -1,0 +1,62 @@
+[
+  {
+    "name": "AI Addendum",
+    "description": "Supplements a Common Paper agreement with terms for AI Services, including use restrictions and model training permissions.",
+    "filename": "templates/AI-Addendum.md"
+  },
+  {
+    "name": "Business Associate Agreement",
+    "description": "Governs a vendor's handling of protected health information (PHI) under HIPAA.",
+    "filename": "templates/BAA.md"
+  },
+  {
+    "name": "Cloud Service Agreement",
+    "description": "Standard terms for a customer subscribing to a provider's cloud service, including access, use, and support.",
+    "filename": "templates/CSA.md"
+  },
+  {
+    "name": "Design Partner Agreement",
+    "description": "Early-access arrangement in which a partner gets access to a product and gives feedback to help the provider build and improve it.",
+    "filename": "templates/design-partner-agreement.md"
+  },
+  {
+    "name": "Data Processing Agreement",
+    "description": "Sets out the provider's role as processor of personal data and the terms for processing it on the customer's behalf.",
+    "filename": "templates/DPA.md"
+  },
+  {
+    "name": "Mutual NDA Standard Terms",
+    "description": "Standard terms for a mutual non-disclosure agreement in which each party may disclose confidential information.",
+    "filename": "templates/Mutual-NDA.md"
+  },
+  {
+    "name": "Mutual NDA Cover Page",
+    "description": "Cover page for the Mutual NDA that holds the parties, purpose, and any modifications, and incorporates the Mutual NDA Standard Terms.",
+    "filename": "templates/Mutual-NDA-coverpage.md"
+  },
+  {
+    "name": "Partnership Agreement",
+    "description": "Terms for two parties cooperating in a partnership, covering each party's obligations, feedback, and payment and taxes.",
+    "filename": "templates/Partnership-Agreement.md"
+  },
+  {
+    "name": "Pilot Agreement",
+    "description": "Short-term evaluation agreement that lets a prospective customer test a product or service before committing to a longer-term deal.",
+    "filename": "templates/Pilot-Agreement.md"
+  },
+  {
+    "name": "Professional Services Agreement",
+    "description": "Terms for a provider performing services under statements of work (SOWs), including cooperation and change orders.",
+    "filename": "templates/psa.md"
+  },
+  {
+    "name": "Service Level Agreement",
+    "description": "Uptime and other service-level commitments for a cloud service, including how availability is calculated.",
+    "filename": "templates/sla.md"
+  },
+  {
+    "name": "Software License Agreement",
+    "description": "License terms for a customer to install and use a provider's software during a subscription period.",
+    "filename": "templates/Software-License-Agreement.md"
+  }
+]

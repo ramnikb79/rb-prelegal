@@ -10,14 +10,21 @@ export const buttonBase =
   "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition " +
   "focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50";
 
-/** A titled pane that scrolls its own body, so both columns stay in view. */
+/**
+ * A titled pane that scrolls its own body, so both columns stay in view.
+ *
+ * Pass `scroll={false}` when the content scrolls part of itself, as the chat
+ * does to keep its composer pinned to the bottom.
+ */
 export function Panel({
   title,
   subtitle,
+  scroll = true,
   children,
 }: {
   title: string;
   subtitle: string;
+  scroll?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -26,7 +33,9 @@ export function Panel({
         <h2 className="text-sm font-semibold tracking-wide text-navy uppercase">{title}</h2>
         <p className="mt-0.5 text-sm text-muted">{subtitle}</p>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      <div className={`min-h-0 flex-1 ${scroll ? "overflow-y-auto" : "overflow-hidden"}`}>
+        {children}
+      </div>
     </section>
   );
 }

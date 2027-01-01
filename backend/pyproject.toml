@@ -7,12 +7,17 @@ dependencies = [
     "fastapi[standard]>=0.122",
     "sqlalchemy>=2.0",
     "pydantic-settings>=2.8",
+    # Direct dependency since RBPL-5: app.llm calls OpenRouter with it.
+    "httpx>=0.28",
+    # Lets httpx trust the OS certificate store, so the OpenRouter call still
+    # works behind a corporate TLS-inspecting proxy, whose root CA is not in
+    # certifi's bundle.
+    "truststore>=0.10",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.4",
-    "httpx>=0.28",
 ]
 
 [tool.pytest.ini_options]

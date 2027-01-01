@@ -23,6 +23,15 @@ class Settings(BaseSettings):
 
     # Already in the repo's .env, so it belongs here rather than in the LLM client.
     openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+
+    # `openrouter/free` routes each call to whichever free model is available, so
+    # the answering model varies and the weaker ones sometimes ignore the JSON
+    # schema. `app.llm` retries those. Override to pin one model.
+    ai_model: str = "openrouter/free"
+    # Generous, because free models queue behind paid traffic and a turn that
+    # takes over a minute is not unusual.
+    ai_timeout_seconds: float = 120.0
 
 
 settings = Settings()

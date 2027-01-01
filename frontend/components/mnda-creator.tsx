@@ -1,98 +1,47 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import MndaForm from "@/components/mnda-form";
+import MndaPreview from "@/components/mnda-preview";
 import {
   buildMndaMarkdown,
   emptyMndaValues,
+  mndaFileName,
   validateMnda,
   type MndaFormValues,
-  type PartyInfo,
 } from "@/lib/mnda";
+import { saveBlob } from "@/lib/save-blob";
 
 type Props = {
   standardTerms: string;
 };
 
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+type DownloadFormat = "md" | "pdf";
 
-function Field({
-  label,
-  error,
+function Panel({
+  title,
+  subtitle,
   children,
+  className = "",
 }: {
-  label: string;
-  error?: string;
+  title: string;
+  subtitle: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="font-medium text-zinc-700 dark:text-zinc-300">{label}</span>
-      {children}
-      {error && <span className="text-xs text-red-600">{error}</span>}
-    </label>
+    <section className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm ${className}`}>
+      <header className="border-b border-zinc-200 px-6 py-4">
+        <h2 className="text-base font-semibold text-zinc-900">{title}</h2>
+        <p className="text-sm text-zinc-500">{subtitle}</p>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">{children}</div>
+    </section>
   );
 }
 
-function PartyFields({
-  prefix,
-  heading,
-  party,
-  errors,
-  onChange,
-}: {
-  prefix: "party1" | "party2";
-  heading: string;
-  party: PartyInfo;
-  errors: Record<string, string | undefined>;
-  onChange: (party: PartyInfo) => void;
-}) {
-  const set = (key: keyof PartyInfo) => (value: string) =>
-    onChange({ ...party, [key]: value });
-
-  return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="mb-1 text-base font-semibold">{heading}</legend>
-      <Field label="Name" error={errors[`${prefix}.name`]}>
-        <input
-          className={inputClass}
-          value={party.name}
-          onChange={(e) => set("name")(e.target.value)}
-        />
-      </Field>
-      <Field label="Title">
-        <input
-          className={inputClass}
-          value={party.title}
-          onChange={(e) => set("title")(e.target.value)}
-        />
-      </Field>
-      <Field label="Company" error={errors[`${prefix}.company`]}>
-        <input
-          className={inputClass}
-          value={party.company}
-          onChange={(e) => set("company")(e.target.value)}
-        />
-      </Field>
-      <Field label="Notice address (email or postal)" error={errors[`${prefix}.noticeAddress`]}>
-        <input
-          className={inputClass}
-          value={party.noticeAddress}
-          onChange={(e) => set("noticeAddress")(e.target.value)}
-        />
-      </Field>
-    </fieldset>
-  );
-}
-
-/** Turns a party name pair into a safe download file name. */
-function downloadName(values: MndaFormValues): string {
-  const slug = (s: string) =>
-    s.trim().replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "party";
-  return `Mutual-NDA-${slug(values.party1.name)}-${slug(values.party2.name)}.md`;
-}
+const buttonBase =
+  "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2";
 
 export default function MndaCreator({ standardTerms }: Props) {
   const [values, setValues] = useState<MndaFormValues>(emptyMndaValues);
@@ -100,167 +49,84 @@ export default function MndaCreator({ standardTerms }: Props) {
 
   const errors = useMemo(() => validateMnda(values), [values]);
   const isValid = Object.keys(errors).length === 0;
-  const markdown = useMemo(
-    () => buildMndaMarkdown(values, standardTerms),
-    [values, standardTerms],
-  );
+  const markdown = useMemo(() => buildMndaMarkdown(values, standardTerms), [values, standardTerms]);
 
-  const update = <K extends keyof MndaFormValues>(key: K, value: MndaFormValues[K]) =>
-    setValues((prev) => ({ ...prev, [key]: value }));
-
-  const download = () => {
+  const download = async (format: DownloadFormat) => {
     if (!isValid) {
       setShowErrors(true);
       return;
     }
-    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = downloadName(values);
-    a.click();
-    URL.revokeObjectURL(url);
+    if (format === "md") {
+      saveBlob(
+        new Blob([markdown], { type: "text/markdown;charset=utf-8" }),
+        mndaFileName(values, "md"),
+      );
+      return;
+    }
+    // Loaded on demand so the PDF library stays out of the initial page bundle.
+    const { markdownToPdf } = await import("@/lib/markdown-pdf");
+    saveBlob(markdownToPdf(markdown).output("blob"), mndaFileName(values, "pdf"));
   };
 
-  const visibleErrors = showErrors ? errors : {};
-
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-8 px-6 py-10 lg:grid-cols-[minmax(0,420px)_1fr]">
-      <form
-        className="flex flex-col gap-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          download();
-        }}
-        noValidate
-      >
+    <div className="flex h-dvh flex-col bg-zinc-100">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 bg-white px-6 py-4">
         <div>
-          <h1 className="text-2xl font-semibold">Mutual NDA creator</h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Fill in the details and the NDA updates as you type. Download it when complete.
-          </p>
+          <h1 className="text-lg font-semibold text-zinc-900">Mutual NDA Creator</h1>
+          <p className="text-sm text-zinc-500">Create a professional NDA in minutes</p>
         </div>
-
-        <PartyFields
-          prefix="party1"
-          heading="Party 1"
-          party={values.party1}
-          errors={visibleErrors}
-          onChange={(p) => update("party1", p)}
-        />
-        <PartyFields
-          prefix="party2"
-          heading="Party 2"
-          party={values.party2}
-          errors={visibleErrors}
-          onChange={(p) => update("party2", p)}
-        />
-
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-1 text-base font-semibold">Agreement terms</legend>
-          <Field label="Purpose" error={visibleErrors.purpose}>
-            <textarea
-              className={inputClass}
-              rows={3}
-              value={values.purpose}
-              onChange={(e) => update("purpose", e.target.value)}
-            />
-          </Field>
-          <Field label="Effective date" error={visibleErrors.effectiveDate}>
-            <input
-              type="date"
-              className={inputClass}
-              value={values.effectiveDate}
-              onChange={(e) => update("effectiveDate", e.target.value)}
-            />
-          </Field>
-          <Field label="MNDA term" error={visibleErrors.termYears}>
-            <select
-              className={inputClass}
-              value={values.termYears === null ? "until-terminated" : String(values.termYears)}
-              onChange={(e) =>
-                update(
-                  "termYears",
-                  e.target.value === "until-terminated" ? null : Number(e.target.value),
-                )
-              }
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => download("md")}
+              className={`${buttonBase} border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50`}
             >
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  Expires {n} year{n === 1 ? "" : "s"} from the Effective Date
-                </option>
-              ))}
-              <option value="until-terminated">Continues until terminated</option>
-            </select>
-          </Field>
-          <Field label="Term of confidentiality" error={visibleErrors.confidentialityYears}>
-            <select
-              className={inputClass}
-              value={
-                values.confidentialityYears === null
-                  ? "perpetual"
-                  : String(values.confidentialityYears)
-              }
-              onChange={(e) =>
-                update(
-                  "confidentialityYears",
-                  e.target.value === "perpetual" ? null : Number(e.target.value),
-                )
-              }
+              <DownloadIcon /> Markdown
+            </button>
+            <button
+              type="button"
+              onClick={() => download("pdf")}
+              className={`${buttonBase} bg-blue-600 text-white hover:bg-blue-700`}
             >
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  {n} year{n === 1 ? "" : "s"} from the Effective Date
-                </option>
-              ))}
-              <option value="perpetual">In perpetuity</option>
-            </select>
-          </Field>
-          <Field label="Governing law (state)" error={visibleErrors.governingLaw}>
-            <input
-              className={inputClass}
-              placeholder="e.g. Delaware"
-              value={values.governingLaw}
-              onChange={(e) => update("governingLaw", e.target.value)}
-            />
-          </Field>
-          <Field label="Jurisdiction" error={visibleErrors.jurisdiction}>
-            <input
-              className={inputClass}
-              placeholder="e.g. courts located in New Castle, DE"
-              value={values.jurisdiction}
-              onChange={(e) => update("jurisdiction", e.target.value)}
-            />
-          </Field>
-          <Field label="Modifications (optional)">
-            <textarea
-              className={inputClass}
-              rows={3}
-              value={values.modifications}
-              onChange={(e) => update("modifications", e.target.value)}
-            />
-          </Field>
-        </fieldset>
-
-        <div className="flex flex-col gap-2">
-          <button
-            type="submit"
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
-          >
-            Download Markdown
-          </button>
+              <DownloadIcon /> PDF
+            </button>
+          </div>
           {showErrors && !isValid && (
             <p className="text-xs text-red-600">Fix the highlighted fields to download.</p>
           )}
         </div>
-      </form>
+      </header>
 
-      <section className="min-w-0">
-        <h2 className="mb-3 text-sm font-medium text-zinc-500">Preview</h2>
-        <article className="prose prose-zinc max-w-none rounded-lg border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-950 dark:prose-invert">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{markdown}</ReactMarkdown>
-        </article>
-      </section>
+      <main className="grid min-h-0 flex-1 gap-6 p-6 lg:grid-cols-2">
+        <Panel title="Enter Agreement Details" subtitle="Fill in the form to generate your NDA">
+          <MndaForm
+            values={values}
+            errors={showErrors ? errors : {}}
+            onChange={setValues}
+          />
+        </Panel>
+        <Panel title="Document Preview" subtitle="Live preview updates as you type">
+          <MndaPreview markdown={markdown} />
+        </Panel>
+      </main>
     </div>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4"
+    >
+      <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </svg>
   );
 }

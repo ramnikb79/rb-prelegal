@@ -131,17 +131,47 @@ Defined as Tailwind theme tokens in `frontend/app/globals.css`: `navy`, `brand`,
 - **No database migrations.** `init_db` only runs `create_all`, which never
   alters existing tables. RBPL-7 adds columns to `users`, so it must either
   introduce Alembic or delete `data/prelegal.db` (it is gitignored).
-- **`backend/uv.lock` pins `https://pypi.org/simple`.** It was generated during
-  an outage of the corporate Artifactory mirror, which was still down in RBPL-5.
-  A machine-level `uv.toml` forces that mirror, so while it is down every uv
-  command needs `--no-config`, and re-locking needs
-  `uv lock --no-config --default-index https://pypi.org/simple`. Drop both once
-  the mirror is reachable, so installs go through it again.
-- **TLS interception.** On the corporate network the OpenRouter call fails with
-  `CERTIFICATE_VERIFY_FAILED`, because the proxy's root CA is in the OS trust
-  store but not in certifi's. `app/main.py` calls `truststore.inject_into_ssl()`
-  at start-up to fix this; do not remove it, and do not replace it with
-  `verify=False`.
+- **`backend/uv.lock` resolves from PyPI, not the corporate mirror.** Every
+  artifact in it comes from `files.pythonhosted.org`. It was generated that way
+  during an outage of the Granicus Artifactory mirror in RBPL-4, and regenerated
+  the same way in RBPL-5 because the mirror was still returning 502. So installs
+  currently bypass Artifactory, which is a policy question worth raising.
+- **TLS interception.** `app/main.py` calls `truststore.inject_into_ssl()` at
+  start-up. Without it the OpenRouter call fails with
+  `CERTIFICATE_VERIFY_FAILED` on any TLS-inspecting network. Do not remove it,
+  and never replace it with `verify=False`.
+- **`npm install` is untested behind the mirror.** Only `npm test`, `lint` and
+  `build` have been run here, and none of them reach a registry. A clean
+  `node_modules` may hit the same outage the Python side did.
+
+### Working on the corporate laptop
+
+Only the Python toolchain is affected, and neither problem is a bug in this
+project. The machine-level detail lives in the user-level `CLAUDE.md`; what
+matters here is:
+
+- **While the Artifactory mirror is down, every uv command needs `--no-config`**,
+  because a machine-level `uv.toml` registers the mirror as a named index and
+  `--default-index` does not displace it:
+
+  ```powershell
+  cd backend
+  uv run --no-config pytest
+  uv lock --no-config --default-index https://pypi.org/simple   # after editing pyproject.toml
+  ```
+
+  A valid `uv.lock` needs no network, so this only bites once the lock goes
+  stale. Editing `pyproject.toml` is what makes that happen.
+
+- **When the mirror is healthy again**, re-lock with a plain `uv lock` to pin
+  through Artifactory, then drop `--no-config` from the commands below and from
+  this section.
+
+- **`truststore` stays either way.** It is cross-platform and inert off the
+  corporate network, so it costs nothing to keep.
+
+- **Expect slow calls.** `ai_timeout_seconds` is 120 partly because the proxy
+  adds latency on top of free-model queuing.
 
 ## Commands
 
@@ -150,3 +180,6 @@ cd backend  && uv run pytest                  # backend tests
 cd frontend && npm test && npm run lint       # frontend tests and lint
 cd frontend && npm run build                  # static export into frontend/out
 ```
+
+On the corporate laptop the backend command is `uv run --no-config pytest`
+while the Artifactory mirror is down. See *Working on the corporate laptop*.
